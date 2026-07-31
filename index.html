@@ -267,13 +267,55 @@
   .lock-bar.unlocked{background:#e6f4ea;border-color:var(--success);color:#137333}
 
   /* 打印 */
-  @media print{
-    .topbar,.form-actions,.table-toolbar,.stat-controls,.row-actions,.no-print{display:none!important}
-    .container{padding:0}
-    .card{box-shadow:none;border:1px solid #ccc;page-break-inside:avoid}
-    .chart-grid{grid-template-columns:1fr 1fr}
-    body{background:#fff;font-size:12px}
-  }
+/* 登录页 */
+.login-overlay{
+  position:fixed;inset:0;z-index:2000;
+  background:linear-gradient(135deg,#1a3a8a 0%,#1a73e8 60%,#1557b0 100%);
+  display:flex;align-items:center;justify-content:center;
+}
+.login-overlay.hide{display:none}
+.login-box{
+  background:rgba(255,255,255,.97);
+  border-radius:16px;
+  padding:42px 44px 36px;
+  width:400px;max-width:92vw;
+  box-shadow:0 20px 60px rgba(0,0,0,.3);
+  text-align:center;
+}
+.login-box .login-logo{font-size:40px;margin-bottom:8px}
+.login-box h1{font-size:24px;font-weight:600;margin-bottom:4px;color:var(--text)}
+.login-box .login-sub{font-size:14px;color:var(--text-secondary);margin-bottom:28px}
+.login-box .form-field{text-align:left;margin-bottom:18px}
+.login-box .form-field label{display:block;font-size:15px;font-weight:500;color:var(--text-secondary);margin-bottom:6px}
+.login-box input{
+  width:100%;font-size:18px;padding:13px 16px;
+  border:2px solid var(--border);border-radius:8px;
+}
+.login-box input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
+.login-box .btn-login{
+  width:100%;font-size:19px;font-weight:600;padding:14px;
+  background:var(--primary);color:#fff;border:none;border-radius:8px;cursor:pointer;transition:.2s;
+  margin-top:6px;
+}
+.login-box .btn-login:hover{background:var(--primary-dark)}
+.login-box .login-error{color:var(--danger);font-size:14px;margin-top:10px;min-height:20px}
+.login-box .login-hint{font-size:13px;color:var(--text-secondary);margin-top:16px;line-height:1.6}
+.login-user-badge{
+  display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,.15);border-radius:20px;padding:5px 6px 5px 14px;
+}
+.login-user-badge .name{font-size:14px}
+.login-user-badge .role{font-size:12px;background:rgba(255,255,255,.2);padding:2px 8px;border-radius:10px}
+.login-user-badge button{border:none;background:rgba(255,255,255,.2);color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:15px}
+.login-user-badge button:hover{background:rgba(255,255,255,.35)}
+
+@media print{
+  .topbar,.form-actions,.table-toolbar,.stat-controls,.row-actions,.no-print,.login-overlay{display:none!important}
+  .container{padding:0}
+  .card{box-shadow:none;border:1px solid #ccc;page-break-inside:avoid}
+  .chart-grid{grid-template-columns:1fr 1fr}
+  body{background:#fff;font-size:12px}
+}
 
   @media (max-width:900px){
     .form-grid{grid-template-columns:1fr}
@@ -291,13 +333,40 @@
     <span>⚖️ 司法局来访登记工作台</span>
     <span class="badge">大厅专用</span>
   </div>
-  <div class="nav-tabs">
+  <div class="nav-tabs" id="nav-tabs">
     <button class="nav-tab active" data-page="register">📝 登记工作台</button>
     <button class="nav-tab" data-page="stats">📊 统计分析</button>
     <button class="nav-tab" data-page="history">🔍 历史查询</button>
-    <button class="nav-tab" data-page="settings">⚙️ 系统设置</button>
+    <button class="nav-tab admin-only" data-page="settings">⚙️ 系统设置</button>
   </div>
-  <div class="clock" id="clock"></div>
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="login-user-badge" id="user-badge" style="display:none">
+      <span class="name" id="user-name"></span>
+      <span class="role" id="user-role"></span>
+      <button id="btn-logout" title="退出登录">⏻</button>
+    </div>
+    <div class="clock" id="clock"></div>
+  </div>
+</div>
+
+<!-- 登录页 -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-box">
+    <div class="login-logo">⚖️</div>
+    <h1>司法局来访登记工作台</h1>
+    <div class="login-sub">请登录后使用</div>
+    <div class="form-field">
+      <label>用户名</label>
+      <input type="text" id="login-user" placeholder="请输入用户名" autocomplete="off">
+    </div>
+    <div class="form-field">
+      <label>密码</label>
+      <input type="password" id="login-pass" placeholder="请输入密码" autocomplete="off">
+    </div>
+    <button class="btn-login" id="btn-login">登 录</button>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-hint">默认账号：管理员 <b>admin / 123456</b><br>操作员 <b>operator / 123456</b></div>
+  </div>
 </div>
 
 <div class="container">
@@ -426,8 +495,7 @@
     <div class="card">
       <div class="card-title">历史记录查询</div>
       <div id="lock-bar" class="lock-bar">
-        <span>🔒 管理员功能未解锁：当前仅可查看记录，修改/删除需解锁</span>
-        <button class="btn btn-outline" id="btn-unlock">🔓 解锁管理员</button>
+        <span id="lock-text">🔒 当前为查看模式</span>
       </div>
       <div class="filter-bar">
         <label>开始日期</label>
@@ -498,11 +566,26 @@
       <div id="dm-msg" style="margin-top:14px;color:var(--text-secondary);font-size:15px"></div>
     </div>
     <div class="card">
-      <div class="card-title">管理员密码</div>
-      <p style="color:var(--text-secondary);margin-bottom:14px;font-size:15px">用于解锁历史记录的修改/删除功能。默认密码：<b>123456</b>，请及时修改。</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-        <input type="text" id="set-pwd" placeholder="新密码" style="width:200px">
-        <button class="btn btn-primary" id="set-pwd-save">保存密码</button>
+      <div class="card-title">账号管理</div>
+      <p style="color:var(--text-secondary);margin-bottom:14px;font-size:15px">管理员可增删账号、修改密码。操作员仅能登记和查看。</p>
+      <div class="table-wrap" style="max-height:300px;margin-bottom:18px">
+        <table>
+          <thead><tr><th>用户名</th><th>姓名</th><th>角色</th><th>操作</th></tr></thead>
+          <tbody id="acct-tbody"></tbody>
+        </table>
+      </div>
+      <div class="card-title" style="font-size:17px;margin-top:18px">添加 / 修改账号</div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr 1fr">
+        <div class="form-field"><label>用户名</label><input type="text" id="acct-user" placeholder="登录用户名"></div>
+        <div class="form-field"><label>姓名</label><input type="text" id="acct-name" placeholder="显示姓名"></div>
+        <div class="form-field"><label>密码</label><input type="text" id="acct-pass" placeholder="密码"></div>
+        <div class="form-field"><label>角色</label>
+          <select id="acct-role"><option value="operator">操作员</option><option value="admin">管理员</option></select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="acct-reset">清空</button>
+        <button class="btn btn-primary" id="acct-save">保存账号</button>
       </div>
     </div>
   </div>
@@ -538,27 +621,35 @@
   </div>
 </div>
 
-<!-- 解锁模态框 -->
-<div class="modal-mask" id="unlock-modal">
-  <div class="modal" style="width:400px">
-    <h3><span>管理员验证</span><button class="close" id="unlock-close">×</button></h3>
-    <div class="form-field"><label>请输入管理员密码</label><input type="password" id="unlock-pwd" placeholder="默认 123456"></div>
-    <div class="form-actions"><button class="btn btn-primary" id="unlock-confirm">确认解锁</button></div>
-  </div>
-</div>
-
 <script>
 /* ============ 数据层 ============ */
 const STORE_KEY = 'judicial_visits_v1';
 const STAFF_KEY = 'judicial_staff_v1';
-const PWD_KEY = 'judicial_pwd_v1';
+const ACCT_KEY = 'judicial_accounts_v1';
+const SESSION_KEY = 'judicial_session_v1';
 
 function loadVisits(){ try{return JSON.parse(localStorage.getItem(STORE_KEY))||[]}catch(e){return[]} }
 function saveVisits(d){ localStorage.setItem(STORE_KEY, JSON.stringify(d)); }
 function loadStaff(){ try{return JSON.parse(localStorage.getItem(STAFF_KEY))||[]}catch(e){return[]} }
 function saveStaff(d){ localStorage.setItem(STAFF_KEY, JSON.stringify(d)); }
-function loadPwd(){ return localStorage.getItem(PWD_KEY) || '123456'; }
-function savePwd(p){ localStorage.setItem(PWD_KEY, p); }
+
+/* 账号系统 */
+function loadAccounts(){
+  try{
+    const a=JSON.parse(localStorage.getItem(ACCT_KEY));
+    if(a&&Array.isArray(a))return a;
+  }catch(e){}
+  // 默认账号
+  return [
+    {username:'admin',password:'123456',role:'admin',name:'管理员'},
+    {username:'operator',password:'123456',role:'operator',name:'操作员'}
+  ];
+}
+function saveAccounts(d){ localStorage.setItem(ACCT_KEY, JSON.stringify(d)); }
+function getSession(){ try{return JSON.parse(sessionStorage.getItem(SESSION_KEY))}catch(e){return null} }
+function setSession(s){ sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
+function clearSession(){ sessionStorage.removeItem(SESSION_KEY); }
+function currentUser(){ return getSession(); }
 
 // 首次访问注入示例数据（演示用，3天后不再注入）
 function seedIfEmpty(){
@@ -594,7 +685,93 @@ function seedIfEmpty(){
 }
 seedIfEmpty();
 
-/* ============ 工具 ============ */
+/* ============ 登录系统 ============ */
+function applyRoleVisibility(){
+  const user=currentUser();
+  const adminTabs=document.querySelectorAll('.nav-tab.admin-only');
+  if(user&&user.role==='admin'){
+    adminTabs.forEach(t=>t.style.display='');
+  }else{
+    adminTabs.forEach(t=>t.style.display='none');
+  }
+}
+
+function showApp(){
+  const user=currentUser();
+  if(!user) return;
+  $('login-overlay').classList.add('hide');
+  $('user-badge').style.display='flex';
+  $('user-name').textContent=user.name||user.username;
+  $('user-role').textContent=user.role==='admin'?'管理员':'操作员';
+  applyRoleVisibility();
+  renderToday();
+  // 如果当前停留在设置页但无权限，切回登记页
+  const activeTab=document.querySelector('.nav-tab.active');
+  if(activeTab&&activeTab.classList.contains('admin-only')&&user.role!=='admin'){
+    document.querySelector('.nav-tab[data-page=register]').click();
+  }
+}
+
+function showLogin(){
+  $('login-overlay').classList.remove('hide');
+  $('user-badge').style.display='none';
+  $('login-user').value='';
+  $('login-pass').value='';
+  $('login-error').textContent='';
+  $('login-user').focus();
+}
+
+function doLogin(){
+  const u=$('login-user').value.trim();
+  const p=$('login-pass').value;
+  if(!u||!p){$('login-error').textContent='请输入用户名和密码';return;}
+  const acc=loadAccounts().find(a=>a.username===u&&a.password===p);
+  if(!acc){$('login-error').textContent='用户名或密码错误';return;}
+  setSession({username:acc.username,role:acc.role,name:acc.name});
+  showApp();
+  toast('✓ 登录成功，欢迎 '+acc.name);
+}
+
+$('btn-login').addEventListener('click',doLogin);
+$('login-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+$('login-user').addEventListener('keydown',e=>{if(e.key==='Enter')$('login-pass').focus();});
+$('btn-logout').addEventListener('click',()=>{
+  clearSession();
+  showLogin();
+  toast('已退出登录');
+});
+
+/* ============ 页面切换（带权限校验） ============ */
+document.querySelectorAll('.nav-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    const user=currentUser();
+    if(!user){showLogin();return;}
+    if(tab.classList.contains('admin-only')&&user.role!=='admin'){
+      toast('仅管理员可访问系统设置',true);return;
+    }
+    document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    $('page-'+tab.dataset.page).classList.add('active');
+    if(tab.dataset.page==='stats') renderStats();
+    if(tab.dataset.page==='history') searchHistory();
+    if(tab.dataset.page==='register') renderToday();
+    if(tab.dataset.page==='settings') renderSettings();
+  });
+});
+
+// 初始化：检查登录状态
+(function init(){
+  const user=currentUser();
+  if(user){
+    // 校验账号是否还存在
+    const acc=loadAccounts().find(a=>a.username===user.username);
+    if(acc){showApp();}
+    else{clearSession();showLogin();}
+  }else{
+    showLogin();
+  }
+})();
 function $(id){return document.getElementById(id);}
 function fmtDateTime(iso){
   const d=new Date(iso);
@@ -613,20 +790,6 @@ function tickClock(){
   $('clock').textContent=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} 星期${week} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 setInterval(tickClock,1000);tickClock();
-
-/* ============ 页面切换 ============ */
-document.querySelectorAll('.nav-tab').forEach(tab=>{
-  tab.addEventListener('click',()=>{
-    document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
-    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-    tab.classList.add('active');
-    $('page-'+tab.dataset.page).classList.add('active');
-    if(tab.dataset.page==='stats') renderStats();
-    if(tab.dataset.page==='history') searchHistory();
-    if(tab.dataset.page==='register') renderToday();
-    if(tab.dataset.page==='settings') renderSettings();
-  });
-});
 
 /* ============ 登记表单 ============ */
 // 人数加减
@@ -904,7 +1067,18 @@ function exportToExcel(data, filename){
 }
 
 /* ============ 历史查询 ============ */
-let adminUnlocked=false;
+function canEdit(){const u=currentUser();return u&&u.role==='admin';}
+function updateLockBar(){
+  const bar=$('lock-bar');
+  const txt=$('lock-text');
+  if(canEdit()){
+    bar.className='lock-bar unlocked';
+    txt.textContent='🔓 管理员已登录：可对记录进行修改/删除';
+  }else{
+    bar.className='lock-bar';
+    txt.textContent='🔒 当前为查看模式（仅管理员可修改/删除）';
+  }
+}
 function searchHistory(){
   const start=$('h-start').value;
   const end=$('h-end').value;
@@ -919,6 +1093,7 @@ function searchHistory(){
   if(kw) list=list.filter(v=>v.name.toLowerCase().includes(kw)||(v.reception||'').toLowerCase().includes(kw));
   list.sort((a,b)=>new Date(b.time)-new Date(a.time));
   renderHistory(list);
+  updateLockBar();
 }
 function renderHistory(list){
   const tbody=$('h-tbody');
@@ -969,7 +1144,7 @@ $('h-start').value=todayStr().slice(0,8)+'01';
 $('h-tbody').addEventListener('click',e=>{
   const btn=e.target.closest('button');if(!btn)return;
   const id=btn.dataset.id;
-  if(!adminUnlocked){toast('请先解锁管理员权限',true);return;}
+  if(!canEdit()){toast('仅管理员可修改/删除',true);return;}
   if(btn.classList.contains('del')){
     if(!confirm('确认删除该条来访记录？此操作不可撤销。'))return;
     const all=loadVisits().filter(v=>v.id!==id);saveVisits(all);
@@ -1023,42 +1198,70 @@ $('edit-save').addEventListener('click',()=>{
   searchHistory();renderToday();toast('已保存修改');
 });
 
-/* ============ 管理员解锁 ============ */
-$('btn-unlock').addEventListener('click',()=>$('unlock-modal').classList.add('show'));
-$('unlock-close').addEventListener('click',()=>$('unlock-modal').classList.remove('show'));
-$('unlock-confirm').addEventListener('click',()=>{
-  if($('unlock-pwd').value===loadPwd()){
-    adminUnlocked=true;
-    $('lock-bar').className='lock-bar unlocked';
-    $('lock-bar').innerHTML='<span>🔓 管理员已解锁：可对记录进行修改/删除</span><button class="btn btn-ghost" id="btn-lock">🔒 重新锁定</button>';
-    $('unlock-modal').classList.remove('show');
-    $('unlock-pwd').value='';
-    $('btn-lock').addEventListener('click',()=>{
-      adminUnlocked=false;
-      $('lock-bar').className='lock-bar';
-      $('lock-bar').innerHTML='<span>🔒 管理员功能未解锁：当前仅可查看记录，修改/删除需解锁</span><button class="btn btn-outline" id="btn-unlock">🔓 解锁管理员</button>';
-      $('btn-unlock').addEventListener('click',()=>$('unlock-modal').classList.add('show'));
-    });
-    toast('管理员已解锁');
-  }else{
-    toast('密码错误',true);
-  }
-});
-
 /* ============ 系统设置 ============ */
 function renderSettings(){
   $('set-staff').value=loadStaff().join('\n');
+  renderAccounts();
 }
+function renderAccounts(){
+  const accs=loadAccounts();
+  const cur=currentUser();
+  $('acct-tbody').innerHTML=accs.map((a,i)=>`<tr>
+    <td>${esc(a.username)}</td>
+    <td>${esc(a.name||'—')}</td>
+    <td>${a.role==='admin'?'管理员':'操作员'}</td>
+    <td><div class="row-actions">
+      <button class="icon-btn edit" data-acct="${i}" title="载入修改">✏️</button>
+      <button class="icon-btn del" data-acct="${i}" title="删除" ${a.username===cur?.username?'disabled style="opacity:.4"':''}>🗑️</button>
+    </div></td>
+  </tr>`).join('');
+}
+// 账号表格操作
+$('acct-tbody').addEventListener('click',e=>{
+  const btn=e.target.closest('button');if(!btn)return;
+  const idx=+btn.dataset.acct;
+  const accs=loadAccounts();
+  const a=accs[idx];if(!a)return;
+  if(btn.classList.contains('del')){
+    const cur=currentUser();
+    if(a.username===cur.username){toast('不能删除当前登录账号',true);return;}
+    if(!confirm(`确认删除账号「${a.name||a.username}」？`))return;
+    accs.splice(idx,1);saveAccounts(accs);renderAccounts();toast('已删除账号');
+  }else if(btn.classList.contains('edit')){
+    $('acct-user').value=a.username;$('acct-name').value=a.name||'';
+    $('acct-pass').value=a.password;$('acct-role').value=a.role;
+    $('acct-user').dataset.editIdx=idx;
+    toast('已载入，修改后点保存');
+  }
+});
+$('acct-save').addEventListener('click',()=>{
+  const u=$('acct-user').value.trim();
+  const n=$('acct-name').value.trim();
+  const p=$('acct-pass').value.trim();
+  const r=$('acct-role').value;
+  if(!u||!p){toast('请填写用户名和密码',true);return;}
+  const accs=loadAccounts();
+  const editIdx=$('acct-user').dataset.editIdx;
+  if(editIdx!==undefined&&editIdx!==''){
+    accs[+editIdx]={username:u,name:n,password:p,role:r};
+  }else{
+    if(accs.some(a=>a.username===u)){toast('用户名已存在',true);return;}
+    accs.push({username:u,name:n,password:p,role:r});
+  }
+  saveAccounts(accs);
+  $('acct-user').value='';$('acct-name').value='';$('acct-pass').value='';$('acct-role').value='operator';
+  delete $('acct-user').dataset.editIdx;
+  renderAccounts();toast('✓ 账号已保存');
+});
+$('acct-reset').addEventListener('click',()=>{
+  $('acct-user').value='';$('acct-name').value='';$('acct-pass').value='';$('acct-role').value='operator';
+  delete $('acct-user').dataset.editIdx;
+});
 $('set-staff-save').addEventListener('click',()=>{
   const arr=$('set-staff').value.split('\n').map(s=>s.trim()).filter(Boolean);
   saveStaff(arr);toast('✓ 已保存 '+arr.length+' 名人员');
 });
 $('set-staff-clear').addEventListener('click',()=>{$('set-staff').value='';saveStaff([]);toast('名单已清空');});
-$('set-pwd-save').addEventListener('click',()=>{
-  const p=$('set-pwd').value.trim();
-  if(!p){toast('请输入新密码',true);return;}
-  savePwd(p);$('set-pwd').value='';toast('✓ 密码已更新');
-});
 
 // 数据管理
 $('dm-export-all').addEventListener('click',()=>exportToExcel(loadVisits(), '全部来访数据_'+todayStr()));
