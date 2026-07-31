@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>司法局来访登记工作台</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --primary:#1a73e8;
+    --primary-dark:#1557b0;
+    --primary-light:#e8f0fe;
+    --success:#34a853;
+    --danger:#ea4335;
+    --warning:#f9ab00;
+    --bg:#f4f6f9;
+    --card:#ffffff;
+    --text:#202124;
+    --text-secondary:#5f6368;
+    --border:#dadce0;
+    --shadow:0 1px 3px rgba(60,64,67,.08),0 1px 2px rgba(60,64,67,.12);
+    --shadow-lg:0 4px 12px rgba(60,64,67,.15);
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    font-size:17px;
+    line-height:1.5;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* 顶部导航 */
+  .topbar{
+    background:linear-gradient(135deg,#1a56c4 0%,#1a73e8 100%);
+    color:#fff;
+    padding:0 24px;
+    height:68px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);
+    position:sticky;top:0;z-index:100;
+  }
+  .topbar .logo{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:600;letter-spacing:1px}
+  .topbar .logo .badge{
+    background:rgba(255,255,255,.18);
+    padding:4px 10px;border-radius:6px;font-size:13px;font-weight:400;
+  }
+  .nav-tabs{display:flex;gap:6px}
+  .nav-tab{
+    background:rgba(255,255,255,.12);
+    border:none;color:#fff;
+    padding:11px 22px;border-radius:8px;
+    font-size:17px;cursor:pointer;transition:.2s;
+    font-family:inherit;
+  }
+  .nav-tab:hover{background:rgba(255,255,255,.22)}
+  .nav-tab.active{background:#fff;color:var(--primary);font-weight:600}
+  .topbar .clock{font-size:15px;opacity:.95;font-variant-numeric:tabular-nums}
+
+  /* 主容器 */
+  .container{max-width:1400px;margin:0 auto;padding:22px 24px 60px}
+  .page{display:none}
+  .page.active{display:block}
+
+  /* 卡片 */
+  .card{
+    background:var(--card);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:24px;
+    margin-bottom:20px;
+  }
+  .card-title{
+    font-size:20px;font-weight:600;margin-bottom:18px;
+    display:flex;align-items:center;gap:10px;
+    color:var(--text);
+  }
+  .card-title::before{
+    content:"";display:inline-block;width:5px;height:22px;
+    background:var(--primary);border-radius:3px;
+  }
+
+  /* 表单 */
+  .form-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:18px 22px;
+  }
+  .form-field{display:flex;flex-direction:column;gap:7px}
+  .form-field.full{grid-column:1/-1}
+  .form-field label{font-size:16px;font-weight:500;color:var(--text-secondary)}
+  .form-field label .req{color:var(--danger);margin-left:3px}
+  input,select,textarea{
+    font-family:inherit;font-size:18px;
+    padding:12px 14px;
+    border:2px solid var(--border);
+    border-radius:8px;
+    background:#fff;
+    color:var(--text);
+    transition:.15s;
+    width:100%;
+  }
+  input:focus,select:focus,textarea:focus{
+    outline:none;border-color:var(--primary);
+    box-shadow:0 0 0 3px var(--primary-light);
+  }
+  textarea{resize:vertical;min-height:54px;font-family:inherit}
+  select{cursor:pointer;appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='%235f6368'><path d='M7 10l5 5 5-5z'/></svg>");
+    background-repeat:no-repeat;background-position:right 12px center;padding-right:40px;
+  }
+
+  /* 来访人数加减 */
+  .number-stepper{display:flex;align-items:center;gap:0;border:2px solid var(--border);border-radius:8px;overflow:hidden;width:fit-content}
+  .number-stepper button{
+    width:52px;height:50px;border:none;background:var(--primary-light);
+    color:var(--primary);font-size:26px;font-weight:600;cursor:pointer;transition:.15s;
+  }
+  .number-stepper button:hover{background:#d4e3fc}
+  .number-stepper input{
+    width:80px;height:50px;border:none;border-radius:0;text-align:center;
+    font-size:20px;font-weight:600;
+  }
+  .number-stepper input:focus{box-shadow:none;border:none}
+
+  /* 接待人员 */
+  .reception-input-wrap{position:relative}
+  .reception-list{
+    position:absolute;top:54px;left:0;right:0;
+    background:#fff;border:1px solid var(--border);border-radius:8px;
+    box-shadow:var(--shadow-lg);max-height:220px;overflow-y:auto;z-index:50;display:none;
+  }
+  .reception-list.show{display:block}
+  .reception-list .item{padding:11px 16px;cursor:pointer;font-size:16px}
+  .reception-list .item:hover,.reception-list .item.active{background:var(--primary-light)}
+  .reception-list .manage-link{
+    padding:10px 16px;border-top:1px solid var(--border);
+    color:var(--primary);font-size:14px;text-align:center;cursor:pointer;
+  }
+
+  /* 提交按钮 */
+  .form-actions{margin-top:22px;display:flex;gap:14px;justify-content:flex-end}
+  .btn{
+    font-family:inherit;font-size:18px;font-weight:500;
+    padding:13px 32px;border:none;border-radius:8px;cursor:pointer;transition:.2s;
+    display:inline-flex;align-items:center;gap:8px;
+  }
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-primary:hover{background:var(--primary-dark);box-shadow:var(--shadow-lg)}
+  .btn-primary:active{transform:scale(.98)}
+  .btn-success{background:var(--success);color:#fff}
+  .btn-success:hover{background:#2d9244}
+  .btn-danger{background:var(--danger);color:#fff}
+  .btn-danger:hover{background:#d33b2c}
+  .btn-outline{background:#fff;color:var(--primary);border:2px solid var(--primary)}
+  .btn-outline:hover{background:var(--primary-light)}
+  .btn-ghost{background:transparent;color:var(--text-secondary);border:2px solid var(--border)}
+  .btn-ghost:hover{background:#f1f3f4}
+  .btn-lg{font-size:19px;padding:15px 40px}
+
+  /* 今日列表 */
+  .today-summary{
+    display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap;
+  }
+  .summary-pill{
+    background:var(--primary-light);
+    padding:10px 20px;border-radius:24px;
+    font-size:16px;color:var(--primary-dark);font-weight:500;
+  }
+  .summary-pill b{font-size:20px;margin-left:6px}
+  .table-wrap{overflow:auto;max-height:440px;border-radius:8px;border:1px solid var(--border)}
+  table{width:100%;border-collapse:collapse;font-size:16px}
+  thead{position:sticky;top:0;background:#f8f9fa;z-index:5}
+  th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--border)}
+  th{font-weight:600;color:var(--text-secondary);font-size:15px;white-space:nowrap}
+  tbody tr:hover{background:var(--primary-light)}
+  tbody tr:last-child td{border-bottom:none}
+  .empty-row{text-align:center;color:var(--text-secondary);padding:40px}
+  .tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:500}
+  .tag-法律咨询{background:#e8f0fe;color:#1a73e8}
+  .tag-法律援助{background:#e6f4ea;color:#137333}
+  .tag-人民调解{background:#fef7e0;color:#b06000}
+  .tag-公证办理{background:#fce8e6;color:#c5221f}
+  .tag-行政复议{background:#f3e8fd;color:#8430ce}
+  .tag-其他{background:#f1f3f4;color:#5f6368}
+
+  /* 统计页 */
+  .stat-controls{
+    display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px;
+  }
+  .stat-controls .seg{display:flex;gap:0;background:#e8eaed;border-radius:8px;padding:3px}
+  .stat-controls .seg button{
+    border:none;background:transparent;padding:9px 22px;font-size:16px;cursor:pointer;
+    border-radius:6px;color:var(--text-secondary);font-family:inherit;transition:.15s;
+  }
+  .stat-controls .seg button.active{background:#fff;color:var(--primary);font-weight:600;box-shadow:var(--shadow)}
+  .stat-controls input[type=date],.stat-controls input[type=month]{
+    width:auto;padding:10px 14px;font-size:16px;
+  }
+  .stat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:22px}
+  .stat-card{
+    background:linear-gradient(135deg,#fff 0%,#f8faff 100%);
+    border:1px solid var(--border);border-radius:var(--radius);
+    padding:20px;text-align:center;
+  }
+  .stat-card .num{font-size:38px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums}
+  .stat-card .lbl{font-size:15px;color:var(--text-secondary);margin-top:6px}
+  .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+  .chart-grid.full{grid-template-columns:1fr}
+  .chart-box{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+  .chart-box h3{font-size:17px;margin-bottom:12px;color:var(--text);font-weight:600}
+  .chart{width:100%;height:320px}
+
+  /* 历史查询 */
+  .filter-bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+  .filter-bar input,.filter-bar select{width:auto;min-width:140px}
+  .table-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px}
+
+  /* 操作按钮（行内） */
+  .row-actions{display:flex;gap:6px}
+  .icon-btn{
+    border:1px solid var(--border);background:#fff;border-radius:6px;
+    width:34px;height:34px;cursor:pointer;font-size:15px;
+    display:inline-flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .icon-btn:hover{background:#f1f3f4}
+  .icon-btn.edit:hover{color:var(--primary);border-color:var(--primary)}
+  .icon-btn.del:hover{color:var(--danger);border-color:var(--danger)}
+
+  /* Toast 提示 */
+  .toast{
+    position:fixed;top:90px;left:50%;transform:translateX(-50%) translateY(-20px);
+    background:var(--success);color:#fff;padding:14px 28px;border-radius:8px;
+    font-size:18px;font-weight:500;box-shadow:var(--shadow-lg);
+    opacity:0;transition:.3s;z-index:9999;pointer-events:none;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.error{background:var(--danger)}
+
+  /* 模态框 */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.45);
+    display:none;align-items:center;justify-content:center;z-index:1000;
+  }
+  .modal-mask.show{display:flex}
+  .modal{
+    background:#fff;border-radius:12px;padding:28px;width:560px;max-width:92vw;
+    max-height:88vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.2);
+  }
+  .modal h3{font-size:20px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center}
+  .modal h3 .close{cursor:pointer;color:var(--text-secondary);font-size:24px;background:none;border:none}
+  .modal .form-grid{grid-template-columns:1fr 1fr}
+  .modal .form-actions{justify-content:flex-end}
+
+  /* 管理员解锁 */
+  .lock-bar{
+    background:#fff4e5;border:1px solid #f9ab00;border-radius:8px;
+    padding:12px 18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;
+    color:#7a4d00;font-size:15px;
+  }
+  .lock-bar.unlocked{background:#e6f4ea;border-color:var(--success);color:#137333}
+
+  /* 打印 */
+  @media print{
+    .topbar,.form-actions,.table-toolbar,.stat-controls,.row-actions,.no-print{display:none!important}
+    .container{padding:0}
+    .card{box-shadow:none;border:1px solid #ccc;page-break-inside:avoid}
+    .chart-grid{grid-template-columns:1fr 1fr}
+    body{background:#fff;font-size:12px}
+  }
+
+  @media (max-width:900px){
+    .form-grid{grid-template-columns:1fr}
+    .chart-grid{grid-template-columns:1fr}
+    .nav-tab{padding:9px 14px;font-size:15px}
+    .topbar .clock{display:none}
+    .modal .form-grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <span>⚖️ 司法局来访登记工作台</span>
+    <span class="badge">大厅专用</span>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" data-page="register">📝 登记工作台</button>
+    <button class="nav-tab" data-page="stats">📊 统计分析</button>
+    <button class="nav-tab" data-page="history">🔍 历史查询</button>
+    <button class="nav-tab" data-page="settings">⚙️ 系统设置</button>
+  </div>
+  <div class="clock" id="clock"></div>
+</div>
+
+<div class="container">
+
+  <!-- ========== 登记工作台 ========== -->
+  <div class="page active" id="page-register">
+    <div class="card">
+      <div class="card-title">来访登记</div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>来访人姓名<span class="req">*</span></label>
+          <input type="text" id="f-name" placeholder="请输入姓名" autocomplete="off">
+        </div>
+        <div class="form-field">
+          <label>来访事由<span class="req">*</span></label>
+          <select id="f-reason">
+            <option value="">请选择</option>
+            <option>法律咨询</option>
+            <option>法律援助</option>
+            <option>人民调解</option>
+            <option>公证办理</option>
+            <option>行政复议</option>
+            <option>其他</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>来访人数</label>
+          <div class="number-stepper">
+            <button type="button" id="f-minus">−</button>
+            <input type="number" id="f-count" value="1" min="1" max="999">
+            <button type="button" id="f-plus">＋</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label>身份类型</label>
+          <select id="f-identity">
+            <option value="群众">群众</option>
+            <option value="公职人员">公职人员</option>
+            <option value="企业代表">企业代表</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>接待人员</label>
+          <div class="reception-input-wrap">
+            <input type="text" id="f-reception" placeholder="输入或选择" autocomplete="off">
+            <div class="reception-list" id="reception-list"></div>
+          </div>
+        </div>
+        <div class="form-field">
+          <label>联系电话</label>
+          <input type="text" id="f-phone" placeholder="选填" autocomplete="off">
+        </div>
+        <div class="form-field full">
+          <label>备注</label>
+          <textarea id="f-remark" placeholder="选填，简单描述"></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" id="btn-clear">清空</button>
+        <button class="btn btn-primary btn-lg" id="btn-submit">✓ 提交登记</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">今日来访记录</div>
+      <div class="today-summary" id="today-summary"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:60px">序号</th>
+              <th>姓名</th>
+              <th>事由</th>
+              <th>人数</th>
+              <th>身份类型</th>
+              <th>接待人员</th>
+              <th>来访时间</th>
+            </tr>
+          </thead>
+          <tbody id="today-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 统计分析 ========== -->
+  <div class="page" id="page-stats">
+    <div class="card">
+      <div class="card-title">数据统计</div>
+      <div class="stat-controls">
+        <div class="seg" id="stat-seg">
+          <button data-mode="day" class="active">按日</button>
+          <button data-mode="month">按月</button>
+          <button data-mode="year">按年</button>
+        </div>
+        <input type="date" id="stat-date">
+        <input type="month" id="stat-month" style="display:none">
+        <select id="stat-year" style="display:none;width:auto"></select>
+        <button class="btn btn-outline" id="stat-refresh">刷新</button>
+        <button class="btn btn-success" id="stat-export">📥 导出Excel</button>
+        <button class="btn btn-outline no-print" id="stat-print">🖨️ 打印</button>
+      </div>
+      <div class="stat-cards" id="stat-cards"></div>
+      <div class="chart-grid full">
+        <div class="chart-box">
+          <h3 id="trend-title">人数变化趋势</h3>
+          <div class="chart" id="chart-trend"></div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-box">
+          <h3>事由分类占比</h3>
+          <div class="chart" id="chart-reason"></div>
+        </div>
+        <div class="chart-box">
+          <h3>身份类型占比</h3>
+          <div class="chart" id="chart-identity"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 历史查询 ========== -->
+  <div class="page" id="page-history">
+    <div class="card">
+      <div class="card-title">历史记录查询</div>
+      <div id="lock-bar" class="lock-bar">
+        <span>🔒 管理员功能未解锁：当前仅可查看记录，修改/删除需解锁</span>
+        <button class="btn btn-outline" id="btn-unlock">🔓 解锁管理员</button>
+      </div>
+      <div class="filter-bar">
+        <label>开始日期</label>
+        <input type="date" id="h-start">
+        <label>结束日期</label>
+        <input type="date" id="h-end">
+        <select id="h-reason">
+          <option value="">全部事由</option>
+          <option>法律咨询</option><option>法律援助</option><option>人民调解</option>
+          <option>公证办理</option><option>行政复议</option><option>其他</option>
+        </select>
+        <select id="h-identity">
+          <option value="">全部身份</option>
+          <option>群众</option><option>公职人员</option><option>企业代表</option><option>其他</option>
+        </select>
+        <input type="text" id="h-keyword" placeholder="姓名/接待人关键词">
+        <button class="btn btn-primary" id="h-search">查询</button>
+        <button class="btn btn-ghost" id="h-reset">重置</button>
+      </div>
+      <div class="table-toolbar">
+        <div id="h-summary" style="color:var(--text-secondary);font-size:15px"></div>
+        <button class="btn btn-outline" id="h-export">📥 导出查询结果</button>
+      </div>
+      <div class="table-wrap" style="max-height:560px">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:60px">序号</th>
+              <th>姓名</th>
+              <th>事由</th>
+              <th>人数</th>
+              <th>身份类型</th>
+              <th>接待人员</th>
+              <th>联系电话</th>
+              <th>来访时间</th>
+              <th>备注</th>
+              <th class="no-print" style="width:90px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="h-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 系统设置 ========== -->
+  <div class="page" id="page-settings">
+    <div class="card">
+      <div class="card-title">本单位人员名单</div>
+      <p style="color:var(--text-secondary);margin-bottom:14px;font-size:15px">登记时接待人员可从此名单快速选择。一行一个姓名。</p>
+      <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
+        <textarea id="set-staff" style="flex:1;min-width:300px;min-height:200px;font-size:16px" placeholder="张三&#10;李四&#10;王五"></textarea>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <button class="btn btn-primary" id="set-staff-save">保存名单</button>
+          <button class="btn btn-ghost" id="set-staff-clear">清空</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">数据管理</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap">
+        <button class="btn btn-outline" id="dm-export-all">📥 导出全部数据(Excel)</button>
+        <button class="btn btn-outline" id="dm-export-json">💾 备份(JSON)</button>
+        <button class="btn btn-outline" id="dm-import-json">📂 导入备份</button>
+        <button class="btn btn-ghost" id="dm-clear-all" style="color:var(--danger)">🗑️ 清空全部数据</button>
+      </div>
+      <input type="file" id="dm-file" accept=".json" style="display:none">
+      <div id="dm-msg" style="margin-top:14px;color:var(--text-secondary);font-size:15px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">管理员密码</div>
+      <p style="color:var(--text-secondary);margin-bottom:14px;font-size:15px">用于解锁历史记录的修改/删除功能。默认密码：<b>123456</b>，请及时修改。</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="set-pwd" placeholder="新密码" style="width:200px">
+        <button class="btn btn-primary" id="set-pwd-save">保存密码</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- 编辑模态框 -->
+<div class="modal-mask" id="edit-modal">
+  <div class="modal">
+    <h3><span>编辑来访记录</span><button class="close" id="edit-close">×</button></h3>
+    <input type="hidden" id="edit-id">
+    <div class="form-grid">
+      <div class="form-field"><label>来访人姓名<span class="req">*</span></label><input type="text" id="edit-name"></div>
+      <div class="form-field"><label>来访事由<span class="req">*</span></label>
+        <select id="edit-reason"><option>法律咨询</option><option>法律援助</option><option>人民调解</option><option>公证办理</option><option>行政复议</option><option>其他</option></select>
+      </div>
+      <div class="form-field"><label>来访人数</label><input type="number" id="edit-count" min="1"></div>
+      <div class="form-field"><label>身份类型</label>
+        <select id="edit-identity"><option>群众</option><option>公职人员</option><option>企业代表</option><option>其他</option></select>
+      </div>
+      <div class="form-field"><label>接待人员</label><input type="text" id="edit-reception"></div>
+      <div class="form-field"><label>联系电话</label><input type="text" id="edit-phone"></div>
+      <div class="form-field full"><label>来访时间</label><input type="datetime-local" id="edit-time"></div>
+      <div class="form-field full"><label>备注</label><textarea id="edit-remark"></textarea></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" id="edit-cancel">取消</button>
+      <button class="btn btn-primary" id="edit-save">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 解锁模态框 -->
+<div class="modal-mask" id="unlock-modal">
+  <div class="modal" style="width:400px">
+    <h3><span>管理员验证</span><button class="close" id="unlock-close">×</button></h3>
+    <div class="form-field"><label>请输入管理员密码</label><input type="password" id="unlock-pwd" placeholder="默认 123456"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="unlock-confirm">确认解锁</button></div>
+  </div>
+</div>
+
+<script>
+/* ============ 数据层 ============ */
+const STORE_KEY = 'judicial_visits_v1';
+const STAFF_KEY = 'judicial_staff_v1';
+const PWD_KEY = 'judicial_pwd_v1';
+
+function loadVisits(){ try{return JSON.parse(localStorage.getItem(STORE_KEY))||[]}catch(e){return[]} }
+function saveVisits(d){ localStorage.setItem(STORE_KEY, JSON.stringify(d)); }
+function loadStaff(){ try{return JSON.parse(localStorage.getItem(STAFF_KEY))||[]}catch(e){return[]} }
+function saveStaff(d){ localStorage.setItem(STAFF_KEY, JSON.stringify(d)); }
+function loadPwd(){ return localStorage.getItem(PWD_KEY) || '123456'; }
+function savePwd(p){ localStorage.setItem(PWD_KEY, p); }
+
+// 首次访问注入示例数据（演示用，3天后不再注入）
+function seedIfEmpty(){
+  if(loadVisits().length>0) return;
+  const today=new Date();
+  const samples=[];
+  const reasons=['法律咨询','法律援助','人民调解','公证办理','行政复议','其他'];
+  const identities=['群众','公职人员','企业代表','其他'];
+  const names=['张志强','李淑芬','王建国','赵丽华','孙明辉','周晓东','吴美玲','郑文涛','陈素芳','林国栋','黄丽萍','徐永康'];
+  const receptions=['张法官','李主任','王科员','刘科长','赵科员'];
+  for(let d=0; d<30; d++){
+    const date=new Date(today); date.setDate(date.getDate()-d);
+    const cnt=2+Math.floor(Math.random()*8);
+    for(let i=0;i<cnt;i++){
+      const dt=new Date(date);
+      dt.setHours(8+Math.floor(Math.random()*9), Math.floor(Math.random()*60), 0, 0);
+      samples.push({
+        id:'v_'+dt.getTime()+'_'+i,
+        name:names[Math.floor(Math.random()*names.length)],
+        reason:reasons[Math.floor(Math.random()*reasons.length)],
+        count:1+Math.floor(Math.random()*3),
+        identity:identities[Math.floor(Math.random()*identities.length)],
+        reception:receptions[Math.floor(Math.random()*receptions.length)],
+        phone:'',
+        remark:'',
+        time:dt.toISOString()
+      });
+    }
+  }
+  saveVisits(samples);
+  // 默认人员名单
+  if(loadStaff().length===0) saveStaff(['张法官','李主任','王科员','刘科长','赵科员','钱副局长','孙科员']);
+}
+seedIfEmpty();
+
+/* ============ 工具 ============ */
+function $(id){return document.getElementById(id);}
+function fmtDateTime(iso){
+  const d=new Date(iso);
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function fmtDate(iso){const d=new Date(iso);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
+function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
+function toast(msg,isErr){const t=$('toast');t.textContent=msg;t.className='toast show'+(isErr?' error':'');setTimeout(()=>t.className='toast'+(isErr?' error':''),2200);}
+
+/* ============ 时钟 ============ */
+function tickClock(){
+  const d=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  const week=['日','一','二','三','四','五','六'][d.getDay()];
+  $('clock').textContent=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} 星期${week} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+setInterval(tickClock,1000);tickClock();
+
+/* ============ 页面切换 ============ */
+document.querySelectorAll('.nav-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    $('page-'+tab.dataset.page).classList.add('active');
+    if(tab.dataset.page==='stats') renderStats();
+    if(tab.dataset.page==='history') searchHistory();
+    if(tab.dataset.page==='register') renderToday();
+    if(tab.dataset.page==='settings') renderSettings();
+  });
+});
+
+/* ============ 登记表单 ============ */
+// 人数加减
+$('f-minus').addEventListener('click',()=>{const v=Math.max(1,(parseInt($('f-count').value)||1)-1);$('f-count').value=v;});
+$('f-plus').addEventListener('click',()=>{$('f-count').value=(parseInt($('f-count').value)||1)+1;});
+
+// 接待人员联想
+const receptionInput=$('f-reception');
+const receptionList=$('reception-list');
+let receptionActiveIdx=-1;
+function renderReceptionList(filter){
+  const staff=loadStaff();
+  const items=filter?staff.filter(s=>s.toLowerCase().includes(filter.toLowerCase())):staff;
+  if(items.length===0){receptionList.classList.remove('show');return;}
+  receptionList.innerHTML=items.map((s,i)=>`<div class="item" data-name="${s}" data-idx="${i}">${s}</div>`).join('')
+    +'<div class="manage-link" id="go-settings">⚙️ 管理名单</div>';
+  receptionList.classList.add('show');
+  receptionActiveIdx=-1;
+}
+receptionInput.addEventListener('focus',()=>renderReceptionList(receptionInput.value));
+receptionInput.addEventListener('input',()=>renderReceptionList(receptionInput.value));
+receptionInput.addEventListener('blur',()=>setTimeout(()=>receptionList.classList.remove('show'),200));
+receptionList.addEventListener('mousedown',e=>{
+  if(e.target.classList.contains('item')){receptionInput.value=e.target.dataset.name;receptionList.classList.remove('show');}
+  if(e.target.id==='go-settings'){document.querySelector('.nav-tab[data-page=settings]').click();}
+});
+receptionInput.addEventListener('keydown',e=>{
+  const items=receptionList.querySelectorAll('.item');
+  if(e.key==='ArrowDown'){e.preventDefault();receptionActiveIdx=Math.min(receptionActiveIdx+1,items.length-1);}
+  else if(e.key==='ArrowUp'){e.preventDefault();receptionActiveIdx=Math.max(receptionActiveIdx-1,0);}
+  else if(e.key==='Enter'&&receptionActiveIdx>=0){e.preventDefault();receptionInput.value=items[receptionActiveIdx].dataset.name;receptionList.classList.remove('show');return;}
+  items.forEach((it,i)=>it.classList.toggle('active',i===receptionActiveIdx));
+});
+
+// 提交
+$('btn-submit').addEventListener('click',()=>{
+  const name=$('f-name').value.trim();
+  const reason=$('f-reason').value;
+  if(!name){toast('请填写来访人姓名',true);$('f-name').focus();return;}
+  if(!reason){toast('请选择来访事由',true);$('f-reason').focus();return;}
+  const rec={
+    id:'v_'+Date.now()+'_'+Math.floor(Math.random()*9999),
+    name,
+    reason,
+    count:Math.max(1,parseInt($('f-count').value)||1),
+    identity:$('f-identity').value,
+    reception:$('f-reception').value.trim(),
+    phone:$('f-phone').value.trim(),
+    remark:$('f-remark').value.trim(),
+    time:new Date().toISOString()
+  };
+  const all=loadVisits();all.push(rec);saveVisits(all);
+  clearForm();
+  toast('✓ 登记成功！');
+  renderToday();
+});
+$('btn-clear').addEventListener('click',clearForm);
+function clearForm(){
+  $('f-name').value='';$('f-reason').value='';$('f-count').value=1;
+  $('f-identity').value='群众';$('f-reception').value='';$('f-phone').value='';$('f-remark').value='';
+  $('f-name').focus();
+}
+
+/* ============ 今日列表 ============ */
+function renderToday(){
+  const today=todayStr();
+  const list=loadVisits().filter(v=>fmtDate(v.time)===today).sort((a,b)=>new Date(a.time)-new Date(b.time));
+  const tbody=$('today-tbody');
+  if(list.length===0){
+    tbody.innerHTML='<tr><td colspan="7" class="empty-row">今日暂无来访记录</td></tr>';
+  }else{
+    tbody.innerHTML=list.map((v,i)=>`<tr>
+      <td>${i+1}</td>
+      <td>${esc(v.name)}</td>
+      <td><span class="tag tag-${v.reason}">${v.reason}</span></td>
+      <td>${v.count}</td>
+      <td>${v.identity}</td>
+      <td>${esc(v.reception||'—')}</td>
+      <td>${fmtDateTime(v.time)}</td>
+    </tr>`).join('');
+  }
+  // 汇总
+  const totalPpl=list.reduce((s,v)=>s+(parseInt(v.count)||1),0);
+  const reasons={};list.forEach(v=>reasons[v.reason]=(reasons[v.reason]||0)+1);
+  const topReason=Object.entries(reasons).sort((a,b)=>b[1]-a[1])[0];
+  $('today-summary').innerHTML=`
+    <div class="summary-pill">来访记录<b>${list.length}</b>条</div>
+    <div class="summary-pill">来访人数<b>${totalPpl}</b>人</div>
+    ${topReason?`<div class="summary-pill">主要事由<b>${topReason[0]}</b></div>`:''}
+  `;
+}
+function esc(s){return String(s||'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
+renderToday();
+
+/* ============ 统计 ============ */
+let statMode='day';
+let charts={trend:null,reason:null,identity:null};
+function initCharts(){
+  if(!charts.trend) charts.trend=echarts.init($('chart-trend'));
+  if(!charts.reason) charts.reason=echarts.init($('chart-reason'));
+  if(!charts.identity) charts.identity=echarts.init($('chart-identity'));
+}
+window.addEventListener('resize',()=>{Object.values(charts).forEach(c=>c&&c.resize());});
+
+// 模式切换
+$('stat-seg').addEventListener('click',e=>{
+  if(e.target.tagName!=='BUTTON')return;
+  $('stat-seg').querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+  e.target.classList.add('active');
+  statMode=e.target.dataset.mode;
+  $('stat-date').style.display=statMode==='day'?'':'none';
+  $('stat-month').style.display=statMode==='month'?'':'none';
+  $('stat-year').style.display=statMode==='year'?'':'none';
+  renderStats();
+});
+
+// 年份选择填充
+function fillYears(){
+  const years=new Set();
+  loadVisits().forEach(v=>years.add(new Date(v.time).getFullYear()));
+  years.add(new Date().getFullYear());
+  const ys=[...years].sort((a,b)=>b-a);
+  $('stat-year').innerHTML=ys.map(y=>`<option value="${y}">${y}年</option>`).join('');
+}
+$('stat-date').value=todayStr();
+$('stat-month').value=todayStr().slice(0,7);
+
+$('stat-refresh').addEventListener('click',renderStats);
+$('stat-date').addEventListener('change',renderStats);
+$('stat-month').addEventListener('change',renderStats);
+$('stat-year').addEventListener('change',renderStats);
+
+function renderStats(){
+  initCharts();
+  fillYears();
+  if(statMode==='year'&&!$('stat-year').value) $('stat-year').value=new Date().getFullYear();
+  const all=loadVisits();
+  let filtered=[], labels=[], titlePrefix='';
+  if(statMode==='day'){
+    const d=$('stat-date').value||todayStr();
+    filtered=all.filter(v=>fmtDate(v.time)===d);
+    titlePrefix=d;
+  }else if(statMode==='month'){
+    const m=$('stat-month').value||todayStr().slice(0,7);
+    filtered=all.filter(v=>fmtDate(v.time).slice(0,7)===m);
+    const [y,mo]=m.split('-').map(Number);
+    const days=new Date(y,mo,0).getDate();
+    for(let i=1;i<=days;i++) labels.push(i+'日');
+    titlePrefix=m;
+  }else{
+    const y=$('stat-year').value||new Date().getFullYear();
+    filtered=all.filter(v=>new Date(v.time).getFullYear()===Number(y));
+    labels=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+    titlePrefix=y+'年';
+  }
+  const totalRec=filtered.length;
+  const totalPpl=filtered.reduce((s,v)=>s+(parseInt(v.count)||1),0);
+
+  // 趋势数据
+  let trendData=[];
+  if(statMode==='day'){
+    // 按小时
+    trendData=new Array(24).fill(0);
+    filtered.forEach(v=>trendData[new Date(v.time).getHours()]+=(parseInt(v.count)||1));
+    labels=Array.from({length:24},(_,i)=>i+'时');
+  }else if(statMode==='month'){
+    trendData=new Array(labels.length).fill(0);
+    filtered.forEach(v=>{const day=new Date(v.time).getDate();trendData[day-1]+=(parseInt(v.count)||1);});
+  }else{
+    trendData=new Array(12).fill(0);
+    filtered.forEach(v=>trendData[new Date(v.time).getMonth()]+=(parseInt(v.count)||1));
+  }
+
+  // 卡片
+  const reasons=['法律咨询','法律援助','人民调解','公证办理','行政复议','其他'];
+  const reasonCount={};reasons.forEach(r=>reasonCount[r]=0);
+  filtered.forEach(v=>reasonCount[v.reason]=(reasonCount[v.reason]||0)+1);
+  const identities={'群众':0,'公职人员':0,'企业代表':0,'其他':0};
+  filtered.forEach(v=>identities[v.identity]=(identities[v.identity]||0)+1);
+
+  $('stat-cards').innerHTML=`
+    <div class="stat-card"><div class="num">${totalRec}</div><div class="lbl">来访记录数（${titlePrefix}）</div></div>
+    <div class="stat-card"><div class="num">${totalPpl}</div><div class="lbl">来访总人数</div></div>
+    <div class="stat-card"><div class="num">${Object.values(reasonCount).reduce((a,b)=>Math.max(a,b),0)}</div><div class="lbl">最高单类事由记录数</div></div>
+    <div class="stat-card"><div class="num">${filtered.length>0?Math.round(totalPpl/totalRec*10)/10:0}</div><div class="lbl">平均每批人数</div></div>
+  `;
+
+  // 趋势图
+  $('trend-title').textContent='人数变化趋势（'+titlePrefix+'）';
+  charts.trend.setOption({
+    tooltip:{trigger:'axis'},
+    grid:{left:50,right:24,top:30,bottom:40},
+    xAxis:{type:'category',data:labels,axisLabel:{rotate:statMode==='day'?0:45}},
+    yAxis:{type:'value',name:'人数'},
+    series:[{
+      name:'来访人数',type:statMode==='day'?'bar':'line',data:trendData,
+      itemStyle:{color:'#1a73e8'},
+      lineStyle:{width:3},areaStyle:statMode==='day'?{}:{opacity:.15},
+      smooth:true
+    }]
+  },true);
+
+  // 事由饼图
+  const reasonData=Object.entries(reasonCount).filter(([k,v])=>v>0).map(([k,v])=>({name:k,value:v}));
+  charts.reason.setOption({
+    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    legend:{bottom:0,type:'scroll'},
+    color:['#1a73e8','#34a853','#f9ab00','#ea4335','#8430ce','#5f6368'],
+    series:[{type:'pie',radius:['40%','68%'],center:['50%','45%'],
+      label:{formatter:'{b}\n{d}%'},data:reasonData}]
+  },true);
+
+  // 身份饼图
+  const identityData=Object.entries(identities).filter(([k,v])=>v>0).map(([k,v])=>({name:k,value:v}));
+  charts.identity.setOption({
+    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    legend:{bottom:0},
+    color:['#1a73e8','#34a853','#f9ab00','#5f6368'],
+    series:[{type:'pie',roseType:'radius',radius:['30%','68%'],center:['50%','45%'],
+      label:{formatter:'{b}\n{d}%'},data:identityData}]
+  },true);
+}
+
+// 导出Excel
+$('stat-export').addEventListener('click',()=>{
+  let filtered=[],filename='';
+  const all=loadVisits();
+  if(statMode==='day'){
+    const d=$('stat-date').value||todayStr();
+    filtered=all.filter(v=>fmtDate(v.time)===d);filename=`来访统计_${d}`;
+  }else if(statMode==='month'){
+    const m=$('stat-month').value||todayStr().slice(0,7);
+    filtered=all.filter(v=>fmtDate(v.time).slice(0,7)===m);filename=`来访统计_${m}`;
+  }else{
+    const y=$('stat-year').value||new Date().getFullYear();
+    filtered=all.filter(v=>new Date(v.time).getFullYear()===Number(y));filename=`来访统计_${y}年`;
+  }
+  exportToExcel(filtered, filename);
+});
+$('stat-print').addEventListener('click',()=>window.print());
+
+function exportToExcel(data, filename){
+  if(data.length===0){toast('没有可导出的数据',true);return;}
+  const rows=data.map((v,i)=>({
+    '序号':i+1,
+    '姓名':v.name,
+    '事由':v.reason,
+    '人数':v.count,
+    '身份类型':v.identity,
+    '接待人员':v.reception||'',
+    '联系电话':v.phone||'',
+    '来访时间':fmtDateTime(v.time),
+    '备注':v.remark||''
+  }));
+  // 统计汇总
+  const reasons={};const identities={};
+  data.forEach(v=>{reasons[v.reason]=(reasons[v.reason]||0)+1;identities[v.identity]=(identities[v.identity]||0)+1;});
+  rows.push({});
+  rows.push({'姓名':'—— 统计汇总 ——'});
+  rows.push({'姓名':'总记录数','事由':data.length});
+  rows.push({'姓名':'总人数','事由':data.reduce((s,v)=>s+(parseInt(v.count)||1),0)});
+  rows.push({});
+  rows.push({'姓名':'事由分类','事由':'记录数'});
+  Object.entries(reasons).forEach(([k,v])=>rows.push({'姓名':k,'事由':v}));
+  rows.push({});
+  rows.push({'姓名':'身份类型','事由':'记录数'});
+  Object.entries(identities).forEach(([k,v])=>rows.push({'姓名':k,'事由':v}));
+
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws['!cols']=[{wch:6},{wch:12},{wch:12},{wch:6},{wch:12},{wch:12},{wch:14},{wch:20},{wch:24}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'来访记录');
+  XLSX.writeFile(wb, filename+'.xlsx');
+  toast('✓ 已导出 '+filename+'.xlsx');
+}
+
+/* ============ 历史查询 ============ */
+let adminUnlocked=false;
+function searchHistory(){
+  const start=$('h-start').value;
+  const end=$('h-end').value;
+  const reason=$('h-reason').value;
+  const identity=$('h-identity').value;
+  const kw=$('h-keyword').value.trim().toLowerCase();
+  let list=loadVisits();
+  if(start) list=list.filter(v=>fmtDate(v.time)>=start);
+  if(end) list=list.filter(v=>fmtDate(v.time)<=end);
+  if(reason) list=list.filter(v=>v.reason===reason);
+  if(identity) list=list.filter(v=>v.identity===identity);
+  if(kw) list=list.filter(v=>v.name.toLowerCase().includes(kw)||(v.reception||'').toLowerCase().includes(kw));
+  list.sort((a,b)=>new Date(b.time)-new Date(a.time));
+  renderHistory(list);
+}
+function renderHistory(list){
+  const tbody=$('h-tbody');
+  if(list.length===0){
+    tbody.innerHTML='<tr><td colspan="10" class="empty-row">未查询到记录</td></tr>';
+  }else{
+    tbody.innerHTML=list.map((v,i)=>`<tr>
+      <td>${i+1}</td>
+      <td>${esc(v.name)}</td>
+      <td><span class="tag tag-${v.reason}">${v.reason}</span></td>
+      <td>${v.count}</td>
+      <td>${v.identity}</td>
+      <td>${esc(v.reception||'—')}</td>
+      <td>${esc(v.phone||'—')}</td>
+      <td>${fmtDateTime(v.time)}</td>
+      <td>${esc(v.remark||'—')}</td>
+      <td class="no-print"><div class="row-actions">
+        <button class="icon-btn edit" data-id="${v.id}" title="修改">✏️</button>
+        <button class="icon-btn del" data-id="${v.id}" title="删除">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+  }
+  const totalPpl=list.reduce((s,v)=>s+(parseInt(v.count)||1),0);
+  $('h-summary').textContent=`共查询到 ${list.length} 条记录，合计 ${totalPpl} 人`;
+}
+$('h-search').addEventListener('click',searchHistory);
+$('h-reset').addEventListener('click',()=>{$('h-start').value='';$('h-end').value='';$('h-reason').value='';$('h-identity').value='';$('h-keyword').value='';searchHistory();});
+$('h-export').addEventListener('click',()=>{
+  const start=$('h-start').value||'全部';
+  const end=$('h-end').value||'全部';
+  exportToExcel(getFilteredList(), `历史记录_${start}_至_${end}`);
+});
+function getFilteredList(){
+  const start=$('h-start').value,end=$('h-end').value,reason=$('h-reason').value,identity=$('h-identity').value,kw=$('h-keyword').value.trim().toLowerCase();
+  let list=loadVisits();
+  if(start)list=list.filter(v=>fmtDate(v.time)>=start);
+  if(end)list=list.filter(v=>fmtDate(v.time)<=end);
+  if(reason)list=list.filter(v=>v.reason===reason);
+  if(identity)list=list.filter(v=>v.identity===identity);
+  if(kw)list=list.filter(v=>v.name.toLowerCase().includes(kw)||(v.reception||'').toLowerCase().includes(kw));
+  return list.sort((a,b)=>new Date(b.time)-new Date(a.time));
+}
+
+// 默认查询本月
+$('h-start').value=todayStr().slice(0,8)+'01';
+
+// 行操作（事件委托）
+$('h-tbody').addEventListener('click',e=>{
+  const btn=e.target.closest('button');if(!btn)return;
+  const id=btn.dataset.id;
+  if(!adminUnlocked){toast('请先解锁管理员权限',true);return;}
+  if(btn.classList.contains('del')){
+    if(!confirm('确认删除该条来访记录？此操作不可撤销。'))return;
+    const all=loadVisits().filter(v=>v.id!==id);saveVisits(all);
+    searchHistory();renderToday();toast('已删除');
+  }else if(btn.classList.contains('edit')){
+    openEdit(id);
+  }
+});
+
+/* ============ 编辑模态框 ============ */
+function openEdit(id){
+  const v=loadVisits().find(x=>x.id===id);if(!v)return;
+  $('edit-id').value=v.id;
+  $('edit-name').value=v.name;
+  $('edit-reason').value=v.reason;
+  $('edit-count').value=v.count;
+  $('edit-identity').value=v.identity;
+  $('edit-reception').value=v.reception||'';
+  $('edit-phone').value=v.phone||'';
+  $('edit-remark').value=v.remark||'';
+  // 时间转 local datetime-local
+  const d=new Date(v.time);
+  const p=n=>String(n).padStart(2,'0');
+  $('edit-time').value=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  $('edit-modal').classList.add('show');
+}
+$('edit-close').addEventListener('click',()=>$('edit-modal').classList.remove('show'));
+$('edit-cancel').addEventListener('click',()=>$('edit-modal').classList.remove('show'));
+$('edit-save').addEventListener('click',()=>{
+  const name=$('edit-name').value.trim();
+  const reason=$('edit-reason').value;
+  if(!name){toast('请填写姓名',true);return;}
+  if(!reason){toast('请选择事由',true);return;}
+  const id=$('edit-id').value;
+  const all=loadVisits();
+  const idx=all.findIndex(v=>v.id===id);
+  if(idx<0){toast('记录不存在',true);return;}
+  const timeVal=$('edit-time').value;
+  all[idx]={
+    ...all[idx],
+    name,reason,
+    count:Math.max(1,parseInt($('edit-count').value)||1),
+    identity:$('edit-identity').value,
+    reception:$('edit-reception').value.trim(),
+    phone:$('edit-phone').value.trim(),
+    remark:$('edit-remark').value.trim(),
+    time:timeVal?new Date(timeVal).toISOString():all[idx].time
+  };
+  saveVisits(all);
+  $('edit-modal').classList.remove('show');
+  searchHistory();renderToday();toast('已保存修改');
+});
+
+/* ============ 管理员解锁 ============ */
+$('btn-unlock').addEventListener('click',()=>$('unlock-modal').classList.add('show'));
+$('unlock-close').addEventListener('click',()=>$('unlock-modal').classList.remove('show'));
+$('unlock-confirm').addEventListener('click',()=>{
+  if($('unlock-pwd').value===loadPwd()){
+    adminUnlocked=true;
+    $('lock-bar').className='lock-bar unlocked';
+    $('lock-bar').innerHTML='<span>🔓 管理员已解锁：可对记录进行修改/删除</span><button class="btn btn-ghost" id="btn-lock">🔒 重新锁定</button>';
+    $('unlock-modal').classList.remove('show');
+    $('unlock-pwd').value='';
+    $('btn-lock').addEventListener('click',()=>{
+      adminUnlocked=false;
+      $('lock-bar').className='lock-bar';
+      $('lock-bar').innerHTML='<span>🔒 管理员功能未解锁：当前仅可查看记录，修改/删除需解锁</span><button class="btn btn-outline" id="btn-unlock">🔓 解锁管理员</button>';
+      $('btn-unlock').addEventListener('click',()=>$('unlock-modal').classList.add('show'));
+    });
+    toast('管理员已解锁');
+  }else{
+    toast('密码错误',true);
+  }
+});
+
+/* ============ 系统设置 ============ */
+function renderSettings(){
+  $('set-staff').value=loadStaff().join('\n');
+}
+$('set-staff-save').addEventListener('click',()=>{
+  const arr=$('set-staff').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  saveStaff(arr);toast('✓ 已保存 '+arr.length+' 名人员');
+});
+$('set-staff-clear').addEventListener('click',()=>{$('set-staff').value='';saveStaff([]);toast('名单已清空');});
+$('set-pwd-save').addEventListener('click',()=>{
+  const p=$('set-pwd').value.trim();
+  if(!p){toast('请输入新密码',true);return;}
+  savePwd(p);$('set-pwd').value='';toast('✓ 密码已更新');
+});
+
+// 数据管理
+$('dm-export-all').addEventListener('click',()=>exportToExcel(loadVisits(), '全部来访数据_'+todayStr()));
+$('dm-export-json').addEventListener('click',()=>{
+  const data=JSON.stringify({visits:loadVisits(),staff:loadStaff(),date:new Date().toISOString()},null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`司法局来访数据备份_${todayStr()}.json`;
+  a.click();URL.revokeObjectURL(a.href);
+  toast('✓ 已备份');
+});
+$('dm-import-json').addEventListener('click',()=>$('dm-file').click());
+$('dm-file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const obj=JSON.parse(reader.result);
+      if(!obj.visits||!Array.isArray(obj.visits))throw new Error();
+      if(!confirm(`将导入 ${obj.visits.length} 条记录，是否覆盖现有数据？\n（点击"取消"则追加到现有数据）`)){
+        const existing=loadVisits();
+        saveVisits([...existing,...obj.visits]);
+      }else{
+        saveVisits(obj.visits);
+        if(obj.staff)saveStaff(obj.staff);
+      }
+      toast('✓ 导入成功');renderSettings();renderToday();
+    }catch(err){toast('文件格式错误',true);}
+  };
+  reader.readAsText(f);
+  e.target.value='';
+});
+$('dm-clear-all').addEventListener('click',()=>{
+  if(!confirm('⚠️ 确认清空全部来访记录？此操作不可撤销！\n\n建议先导出备份。'))return;
+  if(!confirm('再次确认：真的要删除所有数据吗？'))return;
+  saveVisits([]);renderToday();searchHistory();
+  toast('已清空全部数据');
+});
+</script>
+</body>
+</html>
